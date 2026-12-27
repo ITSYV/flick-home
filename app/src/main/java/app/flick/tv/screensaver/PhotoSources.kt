@@ -40,9 +40,17 @@ internal class PhotoSources(private val client: OkHttpClient = OkHttpClient.Buil
 
     suspend fun immich(credentials: ImmichCredentials, albumId: String): List<ScreensaverPhoto> {
         require(ScreensaverChoice.validAlbum(albumId)) { "Choose the album again" }
-        val filter = JSONObject().put("albumIds", JSONArray(listOf(albumId))).put("type", "IMAGE").put("size", 1000).put("page", 1)
-        val ids = PhotoFormats.searchIds(send(request(credentials, "/api/search/metadata")
-            .post(filter.toString().toRequestBody("application/json".toMediaType())).build()))
+        val ids = linkedSetOf<String>()
+        var page: Int? = 1
+        // Immich answers newest first, a page at a time. One page would leave the older photos out.
+        while (page != null && page <= MAX_PAGES) {
+            val filter = JSONObject().put("albumIds", JSONArray(listOf(albumId))).put("type", "IMAGE").put("size", 1000).put("page", page)
+            val text = try {
+                send(request(credentials, "/api/search/metadata").post(filter.toString().toRequestBody("application/json".toMediaType())).build())
+            } catch (problem: IOException) { if (ids.isEmpty()) throw problem else break }
+            val next = withContext(Dispatchers.Default) { ids += PhotoFormats.searchIds(text); PhotoFormats.nextPage(text) }
+            page = next?.takeIf { it > page!! }
+        }
         return ids.map { ScreensaverPhoto("${credentials.url}/api/assets/$it/thumbnail?size=preview", mapOf(KEY_HEADER to credentials.key)) }
     }
 
@@ -85,6 +93,7 @@ internal class PhotoSources(private val client: OkHttpClient = OkHttpClient.Buil
 
     companion object {
         const val KEY_HEADER = "x-api-key"
+        private const val MAX_PAGES = 20
         private const val MAX_BYTES = 16L * 1024 * 1024
     }
 }
@@ -98,6 +107,8 @@ internal object PhotoFormats {
     fun searchIds(text: String): List<String> = JSONObject(text).getJSONObject("assets").getJSONArray("items").objects()
         .filter { it.optString("type", "IMAGE") == "IMAGE" && !it.optBoolean("isTrashed") }
         .map { it.optString("id") }.filter(ScreensaverChoice::validAlbum).distinct()
+
+    fun nextPage(text: String): Int? = JSONObject(text).getJSONObject("assets").let { if (it.isNull("nextPage")) null else it.optString("nextPage").toIntOrNull() }
 
     fun bing(text: String): List<ScreensaverPhoto> = JSONObject(text).getJSONArray("images").objects()
         .map { it.optString("url") }.filter { it.startsWith("/th?") }.map { ScreensaverPhoto("https://www.bing.com$it") }

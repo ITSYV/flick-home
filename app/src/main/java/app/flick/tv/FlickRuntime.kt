@@ -76,6 +76,7 @@ class FlickRuntime(private val context: Context) {
     val remoteButtons = RemoteButtonController(context, mapping = { store.state.value.remoteButtons },
         canLearn = { visible && canManage() && !switchingProfile }, open = ::openButtonTarget)
     internal val watched = app.flick.tv.apps.WatchedStore(context)
+    internal val photoDeck = app.flick.tv.screensaver.PhotoDeck()
     internal val playerScreen = app.flick.tv.apps.PlayerScreenWatcher(scope) { recordPlayback(it, null) }
     internal val appProfiles = AppProfileController(context, scope, profile = { profileSession.profile(store.state.value) },
         appName = { name -> runCatching { context.packageManager.run { getApplicationLabel(getApplicationInfo(name, 0)).toString() } }.getOrDefault(name) },

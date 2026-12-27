@@ -103,8 +103,8 @@ class PhotoDreamService : DreamService() {
                 catch (_: Exception) { emptyList() }
             var shown = 0
             var failures = 0
-            for (photo in photos.shuffled()) {
-                if (show(photo)) { shown++; failures = 0; delay(SLIDE_MILLIS) }
+            for (photo in runtime.photoDeck.order("${choice.source}:${choice.albumId}", photos)) {
+                if (show(photo)) { runtime.photoDeck.shown(photo); shown++; failures = 0; delay(SLIDE_MILLIS) }
                 else if (++failures >= 5) break
             }
             // Offline or empty: show artwork for a while, then try the chosen source again.

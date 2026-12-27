@@ -24,6 +24,27 @@ class PhotoSourcesTest {
         assertEquals("/api/search/metadata", request.path)
         assertTrue(request.body.readUtf8().contains("\"albumIds\":[\"$album\"]"))
     }
+    @Test fun olderPhotosOnLaterPagesAreIncluded() {
+        fun page(id: Char, next: String) = MockResponse().setBody("""{"assets":{"items":[{"id":"${asset.replace('1', id)}","type":"IMAGE"}],"nextPage":$next}}""")
+        server(page('1', "\"2\""), page('6', "null")) { server, login ->
+            assertEquals(2, PhotoSources().immich(login, album).size)
+            server.takeRequest(); assertTrue(server.takeRequest().body.readUtf8().contains("\"page\":2"))
+        }
+        server(page('1', "\"2\""), MockResponse().setResponseCode(500)) { _, login -> assertEquals(1, PhotoSources().immich(login, album).size) }
+    }
+    @Test fun everyPhotoHasItsTurnBeforeOneReturns() {
+        val photos = (1..50).map { ScreensaverPhoto("p$it") }
+        val deck = PhotoDeck(kotlin.random.Random(7))
+        val first = deck.order("a", photos)
+        assertNotEquals(photos, first); assertEquals(photos.toSet(), first.toSet())
+        first.take(20).forEach(deck::shown)
+        val rest = deck.order("a", photos)
+        assertEquals(first.drop(20).toSet(), rest.toSet())
+        rest.forEach(deck::shown)
+        val again = deck.order("a", photos)
+        assertEquals(50, again.size); assertNotEquals(rest.last(), again.first())
+        assertEquals(50, deck.order("b", photos).size)
+    }
     @Test fun listsOwnAndSharedAlbumsOnce() = server(
         MockResponse().setBody("""[{"id":"$album","albumName":"Zomer","assetCount":12}]"""),
         MockResponse().setBody("""[{"id":"$album","albumName":"Zomer","assetCount":12},{"id":"$asset","albumName":"Kust","assetCount":3}]""")) { _, login ->
