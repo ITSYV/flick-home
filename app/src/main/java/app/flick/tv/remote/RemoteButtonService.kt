@@ -1,0 +1,41 @@
+package app.flick.tv.remote
+
+import android.accessibilityservice.AccessibilityService
+import android.content.Intent
+import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.accessibility.AccessibilityEvent
+import app.flick.tv.FlickApplication
+
+/**
+ * Receives remote keys and the name of a screen that opens. It cannot read what is on that screen:
+ * see remote_button_service.xml.
+ */
+class RemoteButtonService : AccessibilityService() {
+    private val runtime get() = (application as FlickApplication).runtime
+    private val home = HomeTakeover()
+
+    override fun onServiceConnected() {
+        runtime.remoteButtons.refresh()
+        // At startup the built-in home screen can open before this service is ready.
+        if (SystemClock.elapsedRealtime() < STARTUP_MILLIS) runtime.openInsteadOfOtherHome()
+    }
+
+    override fun onKeyEvent(event: KeyEvent): Boolean =
+        when (home.onKey(event.keyCode, event.action, event.eventTime - event.downTime, runtime.takesOverHome())) {
+            HomeTakeover.Action.Ignore -> runtime.remoteButtons.onKey(event)
+            HomeTakeover.Action.Consume -> true
+            HomeTakeover.Action.OpenHome -> { runtime.showHome(); true }
+            HomeTakeover.Action.OpenQuickSettings -> { performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS); true }
+        }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (runtime.takesOverHome() && runtime.isOtherHome(event.packageName?.toString(), event.className?.toString())) runtime.showHome()
+    }
+
+    override fun onInterrupt() = Unit
+    override fun onUnbind(intent: Intent?): Boolean { runtime.remoteButtons.refresh(); return super.onUnbind(intent) }
+
+    private companion object { const val STARTUP_MILLIS = 5 * 60_000L }
+}

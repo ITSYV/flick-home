@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" role="img" aria-label="Flick">
+  <rect width="72" height="72" rx="16" fill="#0E1624"/>
+  <path fill="#2376ED" d="M19,14H29A5,5 0 0 1 34,19V29A5,5 0 0 1 29,34H19A5,5 0 0 1 14,29V19A5,5 0 0 1 19,14Z"/>
+  <path fill="#35C5EC" d="M43,14H53A5,5 0 0 1 58,19V29A5,5 0 0 1 53,34H43A5,5 0 0 1 38,29V19A5,5 0 0 1 43,14Z"/>
+  <path fill="#3F8DF2" d="M19,38H29A5,5 0 0 1 34,43V53A5,5 0 0 1 29,58H19A5,5 0 0 1 14,53V43A5,5 0 0 1 19,38Z"/>
+  <path fill="#6CBEF4" d="M43,38H53A5,5 0 0 1 58,43V53A5,5 0 0 1 53,58H43A5,5 0 0 1 38,53V43A5,5 0 0 1 43,38Z"/>
+</svg>
