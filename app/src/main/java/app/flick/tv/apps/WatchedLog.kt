@@ -37,6 +37,12 @@ internal data class WatchedLog(val people: Map<String, List<ContinueItem>> = emp
     fun remove(profile: String, item: ContinueItem) =
         copy(people = people + (profile to people[profile].orEmpty().filterNot { HomePolicy.continueKey(it) == HomePolicy.continueKey(item) }))
 
+    fun forget(profile: String, packageName: String, title: String): WatchedLog {
+        val mine = people[profile] ?: return this
+        val rest = mine.filterNot { it.packageName == packageName && it.title == title }
+        return if (rest.size == mine.size) this else copy(people = people + (profile to rest))
+    }
+
     fun keepProfiles(ids: Set<String>) = if (ids.containsAll(people.keys)) this else copy(people = people.filterKeys { it in ids })
 
     /** An app that does publish its own list is left alone, so nothing appears twice. */

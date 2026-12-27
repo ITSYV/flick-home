@@ -185,11 +185,13 @@ class FlickRuntime(private val context: Context) {
     internal fun launchApp(packageName: String, tvOnly: Boolean = false) =
         appProfiles.launch(packageName) { fresh -> catalogue.launch(packageName, tvOnly, fresh) }
     /** Called from another thread by the companion app. Nothing is kept while no profile is unlocked. */
-    internal fun recordPlayback(report: app.flick.tv.apps.PlaybackReport, picture: ByteArray?) {
+    internal fun recordPlayback(played: app.flick.tv.apps.PlaybackReport, picture: ByteArray?, show: String? = null, episodeTitle: String? = null) {
+        val number = if (show == null || episodeTitle == null || played.episode != null) null else playerScreen.episode(played.packageName, show, episodeTitle)
+        val report = if (number == null) played else played.copy(title = show!!, season = number.season.toString(), episode = number.number.toString())
         scope.launch {
             val settings = store.state.value
             val who = profileSession.profile(settings) ?: return@launch
-            runCatching { watched.record(who.id, settings.profiles.mapTo(mutableSetOf()) { it.id }, report, picture) }
+            runCatching { watched.record(who.id, settings.profiles.mapTo(mutableSetOf()) { it.id }, report, picture, played.title.takeIf { it != report.title }) }
         }
     }
     internal fun openTitle(item: app.flick.tv.apps.ContinueItem) =

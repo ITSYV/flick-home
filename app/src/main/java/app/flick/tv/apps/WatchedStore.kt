@@ -20,9 +20,10 @@ internal class WatchedStore(context: Context) {
     private val mutable = MutableStateFlow(runCatching { WatchedLog.read(JSONObject(preferences.getString("log", "{}")!!)) }.getOrDefault(WatchedLog()))
     val state = mutable.asStateFlow()
 
-    suspend fun record(profile: String, profiles: Set<String>, report: PlaybackReport, picture: ByteArray?) = change { log ->
+    suspend fun record(profile: String, profiles: Set<String>, report: PlaybackReport, picture: ByteArray?, earlier: String? = null) = change { log ->
         val saved = report.artwork?.takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: picture?.let { save(report, it) }
-        log.keepProfiles(profiles).record(profile, report.copy(artwork = saved), System.currentTimeMillis())
+        // Before its number was known the same episode stood here under its long title.
+        (if (earlier == null) log else log.forget(profile, report.packageName, earlier)).keepProfiles(profiles).record(profile, report.copy(artwork = saved), System.currentTimeMillis())
     }
 
     suspend fun remove(profile: String, item: ContinueItem) = change { it.remove(profile, item) }

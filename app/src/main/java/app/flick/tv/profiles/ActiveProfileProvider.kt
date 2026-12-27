@@ -18,6 +18,7 @@ class ActiveProfileProvider : ContentProvider() {
 
     override fun query(uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, order: String?): Cursor {
         if (uri.lastPathSegment == "screen") return onScreen()
+        if (uri.lastPathSegment == "episode") return episode(args)
         val result = MatrixCursor(arrayOf("id", "name", "active"))
         val runtime = (context?.applicationContext as? FlickApplication)?.runningRuntime() ?: return result
         val settings = runtime.store.state.value
@@ -34,6 +35,15 @@ class ActiveProfileProvider : ContentProvider() {
         return result
     }
 
+    /** Arguments: package, show, episode title. One row when the app wrote its season and number on screen. */
+    private fun episode(args: Array<String>?): Cursor {
+        val result = MatrixCursor(arrayOf("season", "number"))
+        if (args?.size != 3) return result
+        (context?.applicationContext as? FlickApplication)?.runningRuntime()?.playerScreen?.episode(args[0], args[1], args[2])
+            ?.let { result.addRow(arrayOf(it.season, it.number)) }
+        return result
+    }
+
     override fun getType(uri: Uri): String? = null
     override fun insert(uri: Uri, values: ContentValues?): Uri? {
         val runtime = (context?.applicationContext as? FlickApplication)?.runningRuntime() ?: return null
@@ -41,7 +51,8 @@ class ActiveProfileProvider : ContentProvider() {
         val name = values.getAsString("package")?.takeIf(SettingsCodec::validPackageName) ?: return null
         runtime.recordPlayback(PlaybackReport(name, values.getAsString("title").orEmpty(), values.getAsString("season"),
             values.getAsString("episode"), values.getAsLong("position") ?: return null, values.getAsLong("duration") ?: return null,
-            values.getAsString("artwork")), values.getAsByteArray("picture"))
+            values.getAsString("artwork")), values.getAsByteArray("picture"),
+            values.getAsString("show"), values.getAsString("episodeTitle"))
         return uri
     }
     override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<String>?) = 0

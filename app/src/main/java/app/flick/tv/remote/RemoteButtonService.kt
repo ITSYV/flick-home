@@ -11,7 +11,7 @@ import app.flick.tv.FlickApplication
 /**
  * Receives remote keys and the name of a screen that opens. AppProfileController borrows the screen of
  * two named apps for a moment after they were opened, to press a profile. PlayerScreenWatcher reads title and
- * time in the player of Play. No other screen is read.
+ * time in the player of Play, and episode numbers in VTM GO and VRT MAX. No other screen is read.
  */
 class RemoteButtonService : AccessibilityService() {
     private val runtime get() = (application as FlickApplication).runtime
