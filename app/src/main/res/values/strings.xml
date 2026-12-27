@@ -2,5 +2,5 @@
     <string name="app_name">Flick Home</string>
     <string name="screensaver_name">Flick Home photos</string>
     <string name="remote_button_service">Flick Home remote buttons</string>
-    <string name="remote_button_description">Opens Flick Home with the Home button and lets you choose what the app buttons on your remote open. It receives button presses and the name of a screen that opens. After you open VTM GO or VRT MAX it can also read that app, for half a minute at most, to press the profile you coupled. Nothing it reads leaves this TV.</string>
+    <string name="remote_button_description">Opens Flick Home with the Home button and lets you choose what the app buttons on your remote open. It receives button presses and the name of a screen that opens. After you open VTM GO or VRT MAX it can also read that app, for half a minute at most, to press the profile you coupled. In Play it reads the title and time of the player for Continue watching. Nothing it reads leaves this TV.</string>
 </resources>

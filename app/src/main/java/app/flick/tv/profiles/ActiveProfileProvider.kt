@@ -17,11 +17,20 @@ class ActiveProfileProvider : ContentProvider() {
     override fun onCreate() = true
 
     override fun query(uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, order: String?): Cursor {
+        if (uri.lastPathSegment == "screen") return onScreen()
         val result = MatrixCursor(arrayOf("id", "name", "active"))
         val runtime = (context?.applicationContext as? FlickApplication)?.runningRuntime() ?: return result
         val settings = runtime.store.state.value
         val active = runtime.profileSession.state.value.authorizedProfileId
         settings.profiles.forEach { result.addRow(arrayOf(it.id, it.name, if (it.id == active) 1 else 0)) }
+        return result
+    }
+
+    /** Playback read from a player that tells Android nothing itself. Empty when there is none. */
+    private fun onScreen(): Cursor {
+        val result = MatrixCursor(arrayOf("package", "title", "subtitle", "position", "duration", "playing"))
+        val player = (context?.applicationContext as? FlickApplication)?.runningRuntime()?.playerScreen ?: return result
+        player.current()?.let { result.addRow(arrayOf<Any>(it.packageName, it.title, it.subtitle, player.position(it), it.duration, if (it.playing) 1 else 0)) }
         return result
     }
 
