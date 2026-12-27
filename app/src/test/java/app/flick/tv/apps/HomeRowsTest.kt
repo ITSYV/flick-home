@@ -53,5 +53,11 @@ class HomeRowsTest {
         assertTrue(HomeRows.read(HomeRows.write(bad)).isEmpty())
     }
 
+    @Test fun channelsAreGroupedPerAllowedApp() {
+        val channels = listOf(AppChannel(1, "b.app", "Zoo"), AppChannel(2, "a.app", "One"), AppChannel(3, "b.app", "art"), AppChannel(4, "c.app", "Hidden"))
+        assertEquals(listOf("b.app" to listOf(3L, 1L), "a.app" to listOf(2L)),
+            HomeRows.byApp(channels, mapOf("a.app" to "Zed", "b.app" to "Alpha")).map { (app, offered) -> app to offered.map { it.id } })
+    }
+
     @Test fun anAddressIsNeverPrinted() { assertFalse(row.toString().contains("cinemeta")) }
 }

@@ -81,6 +81,11 @@ object HomeRows {
             titleLink(row.app, type, id))
     }.distinctBy { it.id }.take(MAX_ITEMS)
 
+    /** Channels grouped per app, both by name. Apps this profile may not use are left out. */
+    fun byApp(channels: List<AppChannel>, names: Map<String, String>): List<Pair<String, List<AppChannel>>> =
+        channels.filter { it.packageName in names }.groupBy { it.packageName }.toList()
+            .sortedBy { names[it.first]?.lowercase() }.map { (app, offered) -> app to offered.sortedBy { it.name.lowercase() } }
+
     fun read(array: JSONArray?): List<HomeRow> = array.objects().mapNotNull { json ->
         val kind = HomeRowKind.entries.find { it.name == json.optString("kind") } ?: return@mapNotNull null
         HomeRow(kind, json.optString("title"), json.optString("app"), json.optLong("channel"), json.optString("address"),

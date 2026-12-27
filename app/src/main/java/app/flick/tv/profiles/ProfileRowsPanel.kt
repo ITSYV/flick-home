@@ -21,7 +21,8 @@ import kotlinx.coroutines.launch
 private sealed interface RowStep {
     data object List : RowStep
     data object Add : RowStep
-    data object Channels : RowStep
+    /** First the app, then its channels: one long list is unusable with a remote. */
+    data class Channels(val app: String? = null) : RowStep
     data object Link : RowStep
     data class Catalogues(val found: kotlin.collections.List<AddonCatalogue>, val source: String) : RowStep
     data class Genres(val catalogue: AddonCatalogue, val from: RowStep) : RowStep
@@ -44,7 +45,12 @@ internal fun ProfileRowsPanel(profile: Profile, apps: List<AppEntry>, loadChanne
     var status by remember { mutableStateOf<String?>(null) }
     var link by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var channels by remember { mutableStateOf<List<AppChannel>?>(null) }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(step is RowStep.Channels) {
+        if (step is RowStep.Channels) channels = try { loadChannels() }
+            catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { emptyList() }
+    }
     fun go(next: RowStep) { status = null; step = next }
     fun add(row: HomeRow) {
         if (profile.rows.none { it.key == row.key }) onChange((profile.rows + row).take(HomeRows.MAX))
@@ -80,7 +86,7 @@ internal fun ProfileRowsPanel(profile: Profile, apps: List<AppEntry>, loadChanne
             note("Rows appear under Continue watching while ${profile.name} is active.")
         }
         RowStep.Add -> TvPanel("Add a row", onBack = { go(RowStep.List) }) {
-            TvSettingRow("From an installed app", detail = "Channels the app publishes itself", icon = Icons.Default.Apps, onClick = { go(RowStep.Channels) })
+            TvSettingRow("From an installed app", detail = "Channels the app publishes itself", icon = Icons.Default.Apps, onClick = { go(RowStep.Channels()) })
             if (opener != null) {
                 TvSettingRow("Popular films and series", detail = "With a genre if you like", icon = Icons.Default.Movie,
                     onClick = { fetch(HomeRows.CINEMETA, "Popular") })
@@ -91,20 +97,23 @@ internal fun ProfileRowsPanel(profile: Profile, apps: List<AppEntry>, loadChanne
             } else note(if (profile.child) "Allow Nuvio or Stremio for this profile to add film and series catalogues." else "Install Nuvio or Stremio to add film and series catalogues.")
             status?.let { note(it) }
         }
-        RowStep.Channels -> {
-            var channels by remember { mutableStateOf<List<AppChannel>?>(null) }
-            LaunchedEffect(Unit) {
-                channels = try { loadChannels() } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { emptyList() }
-            }
-            val offered = channels?.filter { it.packageName in names }?.sortedBy { names[it.packageName]?.lowercase() }
-            TvLazyPanel("From an installed app", onBack = { go(RowStep.Add) }, focusKey = offered?.size ?: -1) {
-                items(offered.orEmpty(), key = { it.id }) { channel ->
-                    TvSettingRow(channel.name, detail = names[channel.packageName].orEmpty(), onClick = {
-                        add(HomeRow(HomeRowKind.Channel, channel.name, channel.packageName, channel = channel.id))
-                    })
+        is RowStep.Channels -> {
+            val byApp = channels?.let { HomeRows.byApp(it, names) }
+            val app = current.app
+            if (app == null) TvLazyPanel("From an installed app", onBack = { go(RowStep.Add) }, focusKey = byApp?.size ?: -1) {
+                items(byApp.orEmpty(), key = { it.first }) { (packageName, offered) ->
+                    TvSettingRow(names[packageName].orEmpty(), detail = if (offered.size == 1) offered.first().name else "${offered.size} rows",
+                        icon = Icons.Default.Apps, onClick = { go(RowStep.Channels(packageName)) })
                 }
-                if (offered.isNullOrEmpty()) item(key = "none") {
-                    note(if (offered == null) "Loading…" else "No installed app offers a row here. Some apps add theirs only after you open them once, and access to TV recommendations must be on.")
+                if (byApp.isNullOrEmpty()) item(key = "none") {
+                    note(if (byApp == null) "Loading…" else "No installed app offers a row here. Some apps add theirs only after you open them once, and access to TV recommendations must be on.")
+                }
+            } else TvLazyPanel(names[app] ?: "Rows", onBack = { go(RowStep.Channels()) }, focusKey = app) {
+                items(byApp.orEmpty().find { it.first == app }?.second.orEmpty(), key = { it.id }) { channel ->
+                    val added = profile.rows.any { it.kind == HomeRowKind.Channel && it.app == app && it.channel == channel.id }
+                    TvSettingRow(channel.name, detail = if (added) "Already on this home screen" else "", onClick = {
+                        add(HomeRow(HomeRowKind.Channel, channel.name, app, channel = channel.id))
+                    })
                 }
             }
         }
