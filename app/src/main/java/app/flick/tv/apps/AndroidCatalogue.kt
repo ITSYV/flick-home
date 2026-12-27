@@ -67,8 +67,17 @@ class AndroidCatalogue(context: Context) {
                     banner ?: runCatching { item.loadIcon(manager) }.getOrNull(),
                     system, artworkIsBanner = banner != null,
                     canUninstall = !system && info.packageName !in homes, icon = icon)
-            }.sortedBy { it.name.lowercase() }
+            }.let { found -> AppNames.distinct(found, ::source) }.sortedBy { it.name.lowercase() }
     }
+
+    /** Where an app came from, or its version: whatever tells two apps with the same name apart. */
+    @Suppress("DEPRECATION")
+    private fun source(packageName: String): String? = runCatching {
+        val manager = context.packageManager
+        val installer = if (Build.VERSION.SDK_INT >= 30) manager.getInstallSourceInfo(packageName).installingPackageName
+            else manager.getInstallerPackageName(packageName)
+        if (installer == "com.android.vending") "Google Play" else manager.getPackageInfo(packageName, 0).versionName
+    }.getOrNull()
 
     suspend fun continueItems(): List<ContinueItem> = withContext(Dispatchers.IO) {
         val readContext = currentCoroutineContext()
