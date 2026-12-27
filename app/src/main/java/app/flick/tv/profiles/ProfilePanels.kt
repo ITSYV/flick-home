@@ -79,7 +79,7 @@ internal fun ProfileEditor(profile: Profile, profiles: List<Profile>, apps: List
     onSetApp: (Profile, String, Boolean, (Result<Unit>) -> Unit) -> Unit,
     onChoosePhoto: (Profile) -> Unit, onRemovePhoto: (Profile) -> Unit,
     onChooseWallpaper: (Profile) -> Unit, onRemoveWallpaper: (Profile) -> Unit,
-    onSetWallpaper: (Profile, String) -> Unit, onContinue: (Profile) -> Unit, onRows: (Profile) -> Unit, onAvatar: (Profile, String) -> Unit, onScreensaver: (Profile) -> Unit,
+    onSetWallpaper: (Profile, String) -> Unit, onContinue: (Profile) -> Unit, onRows: (Profile) -> Unit, onAppProfiles: (Profile) -> Unit, onAvatar: (Profile, String) -> Unit, onScreensaver: (Profile) -> Unit,
     onBack: () -> Unit) {
     var name by remember(profile.id) { mutableStateOf(profile.name) }
     var child by remember(profile.id) { mutableStateOf(profile.child) }
@@ -210,6 +210,8 @@ internal fun ProfileEditor(profile: Profile, profiles: List<Profile>, apps: List
         if (existing && child == currentProfile.child) {
             TvSettingRow("Continue watching", detail = "Choose apps for this profile", icon = Icons.Default.PlayArrow,
                 onClick = { if (pending == null) onContinue(currentProfile) })
+            TvSettingRow("App profiles", detail = "VTM GO and VRT MAX", icon = Icons.Default.SwitchAccount,
+                onClick = { if (pending == null) onAppProfiles(currentProfile) })
             TvSettingRow("Extra rows", detail = if (currentProfile.rows.isEmpty()) "Films, series or app channels" else currentProfile.rows.joinToString { it.title },
                 icon = Icons.Default.ViewCarousel, onClick = { if (pending == null) onRows(currentProfile) })
             TvSettingRow("Screensaver", detail = (currentProfile.screensaver ?: app.flick.tv.screensaver.ScreensaverChoice()).label,

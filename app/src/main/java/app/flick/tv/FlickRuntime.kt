@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.util.Log
 import app.flick.tv.apps.AndroidCatalogue
+import app.flick.tv.appprofiles.AppProfileController
 import app.flick.tv.homeassistant.HaDisplayPower
 import app.flick.tv.homeassistant.HomeAssistantRepository
 import app.flick.tv.integration.BridgeCommand
@@ -74,6 +75,9 @@ class FlickRuntime(private val context: Context) {
     fun profileRequestHandled() { mutableProfileRequests.value = 0 }
     val remoteButtons = RemoteButtonController(context, mapping = { store.state.value.remoteButtons },
         canLearn = { visible && canManage() && !switchingProfile }, open = ::openButtonTarget)
+    internal val appProfiles = AppProfileController(context, scope, profile = { profileSession.profile(store.state.value) },
+        appName = { name -> runCatching { context.packageManager.run { getApplicationLabel(getApplicationInfo(name, 0)).toString() } }.getOrDefault(name) },
+        showHome = ::showHome)
     private val power = context.getSystemService(PowerManager::class.java)
     private val commands = LauncherCommands(this)
     val notifications = NotificationController(context, scope,
@@ -175,11 +179,16 @@ class FlickRuntime(private val context: Context) {
     internal fun unlockedProfile(): Profile? = if (switchingProfile || store.requiresRecovery.value) null
         else profileSession.profile(store.state.value)
 
+    internal fun launchApp(packageName: String, tvOnly: Boolean = false) =
+        appProfiles.launch(packageName) { fresh -> catalogue.launch(packageName, tvOnly, fresh) }
+    internal fun openTitle(item: app.flick.tv.apps.ContinueItem) =
+        appProfiles.launch(item.packageName) { fresh -> catalogue.open(item, fresh) }
+
     private fun openButtonTarget(target: String) {
         if (target == RemoteButtons.PROFILES) {
             mutableProfileRequests.value++
             showLauncher()
-        } else if (canLaunch(target)) runCatching { catalogue.launch(target) }
+        } else if (canLaunch(target)) runCatching { launchApp(target) }
     }
 
     /** With Ask at startup the TV starts at the profile chooser, even if an app was still open. */

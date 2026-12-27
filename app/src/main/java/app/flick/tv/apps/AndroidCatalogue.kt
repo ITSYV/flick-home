@@ -108,21 +108,23 @@ class AndroidCatalogue(context: Context) {
         catch (_: Exception) { emptyList() }
     }
 
-    fun launch(packageName: String, tvOnly: Boolean = false) {
+    fun launch(packageName: String, tvOnly: Boolean = false, fresh: Boolean = false) {
         require(packageName != context.packageName) { "Choose another app" }
         val manager = context.packageManager
         val intent = manager.getLeanbackLaunchIntentForPackage(packageName)
             ?: if (tvOnly) null else manager.getLaunchIntentForPackage(packageName)
         requireNotNull(intent) { "This app cannot be launched" }
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(intent.addFlags(flags(fresh)))
     }
 
-    fun open(item: ContinueItem) {
+    private fun flags(fresh: Boolean) = Intent.FLAG_ACTIVITY_NEW_TASK or if (fresh) Intent.FLAG_ACTIVITY_CLEAR_TASK else 0
+
+    fun open(item: ContinueItem, fresh: Boolean = false) {
         val intent = Intent.parseUri(item.intentUri, Intent.URI_INTENT_SCHEME)
         intent.selector = null
         intent.component?.takeIf { it.packageName != item.packageName }?.let { intent.component = null }
         intent.setPackage(item.packageName)
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        intent.addFlags(flags(fresh))
         context.startActivity(intent)
     }
 

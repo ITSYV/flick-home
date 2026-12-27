@@ -12,7 +12,9 @@ data class Profile(val id: String, val name: String, val child: Boolean = false,
     val allowedApps: List<String> = emptyList(), val pinSalt: String? = null, val pinHash: String? = null,
     val wallpaperUri: String? = null, val appOrder: List<String> = emptyList(),
     val guest: Boolean = false, val continueApps: Map<String, ContinueMode>? = null,
-    val screensaver: ScreensaverChoice? = null, val rows: List<HomeRow> = emptyList()) {
+    val screensaver: ScreensaverChoice? = null, val rows: List<HomeRow> = emptyList(),
+    /** Package name to the name of this person's profile inside that app. */
+    val appProfiles: Map<String, String> = emptyMap()) {
     val roleLabel: String get() = when { child && guest -> "Guest"; child -> "Child"; else -> "Adult" }
     override fun toString() = "Profile(child=$child, protected=${pinHash != null})"
 }

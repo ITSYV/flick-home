@@ -56,6 +56,7 @@ data class HomeState(
     val immichUrl: String = "",
     val profileRequestVersion: Int = 0,
     val rows: List<app.flick.tv.apps.LoadedHomeRow> = emptyList(),
+    val appProfileNames: Map<String, List<String>> = emptyMap(),
 ) {
     val displayedWallpaperUri: String?
         get() = HomePolicy.profile(settings).wallpaperUri ?: wallpaperUri

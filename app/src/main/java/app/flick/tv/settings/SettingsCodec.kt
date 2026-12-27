@@ -1,5 +1,6 @@
 package app.flick.tv.settings
 
+import app.flick.tv.appprofiles.AppProfileChooser
 import app.flick.tv.apps.ContinueMode
 import app.flick.tv.apps.HomeRows
 import app.flick.tv.profiles.BuiltInAvatars
@@ -84,7 +85,8 @@ object SettingsCodec {
                     packages(p.optJSONArray("allowedApps"), 100), salt, hash,
                     wallpaperUri(p.optString("wallpaperUri")), packages(p.optJSONArray("appOrder"), 100),
                     guest = p.optBoolean("child") && p.optBoolean("guest"), continueApps = continueApps(p.optJSONObject("continueApps")),
-                    screensaver = screensaver(p.optJSONObject("screensaver")), rows = HomeRows.read(p.optJSONArray("rows")))
+                    screensaver = screensaver(p.optJSONObject("screensaver")), rows = HomeRows.read(p.optJSONArray("rows")),
+                    appProfiles = appProfiles(p.optJSONObject("appProfiles")))
             }.also { require(it.map(Profile::id).distinct().size == it.size) { "Duplicate profile IDs" } }
         }
         require(profiles.any { !it.child }) { "Keep at least one adult profile" }
@@ -146,8 +148,12 @@ object SettingsCodec {
             .put("continueApps", p.continueApps?.let { apps -> JSONObject(apps.mapValues { it.value.name }) })
             .put("screensaver", p.screensaver?.let { JSONObject().put("source", it.source.name)
                 .put("albumId", it.albumId).put("albumName", it.albumName) })
-            .put("rows", HomeRows.write(p.rows)) }))
+            .put("rows", HomeRows.write(p.rows)).put("appProfiles", JSONObject(p.appProfiles)) }))
     }
+
+    private fun appProfiles(json: JSONObject?): Map<String, String> = json?.let { values ->
+        values.keys().asSequence().filter(AppProfileChooser::supports).associateWith(values::optString).filterValues(AppProfileChooser::validName)
+    }.orEmpty()
 
     internal fun continueApps(json: JSONObject?): Map<String, ContinueMode>? = json?.let { values ->
         values.keys().asSequence().filter(::validPackageName).take(200).mapNotNull { name ->

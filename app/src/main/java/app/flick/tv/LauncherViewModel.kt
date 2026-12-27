@@ -106,6 +106,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 HomePolicy.canManage(previous) != HomePolicy.canManage(settings)) { refreshContinue(); refreshRows() }
         } }
         viewModelScope.launch { runtime.remoteButtons.state.collect { value -> mutable.update { it.copy(remoteButtons = value) } } }
+        viewModelScope.launch { runtime.appProfiles.names.collect { value -> mutable.update { it.copy(appProfileNames = value) } } }
         viewModelScope.launch { runtime.immich.url.collect { value -> mutable.update { it.copy(immichUrl = value) } } }
         viewModelScope.launch { runtime.profileRequests.collect { value -> mutable.update { it.copy(profileRequestVersion = value) } } }
         viewModelScope.launch { store.requiresRecovery.collect { required -> mutable.update { it.copy(recoveryRequired = required) } } }
@@ -196,17 +197,17 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun launchApp(app: AppEntry) {
         if (state.value.loading || !runtime.canLaunch(app.packageName)) return
-        runCatching { catalogue.launch(app.packageName) }.onFailure { message("This app could not be opened") }
+        runCatching { runtime.launchApp(app.packageName) }.onFailure { message("This app could not be opened") }
     }
 
     fun openContinue(item: ContinueItem) {
         if (switchingProfile || !runtime.canLaunch(item.packageName) || state.value.continueItems.none { it.id == item.id }) return
-        runCatching { catalogue.open(item) }.onFailure { message("This item is unavailable. Open its app instead.") }
+        runCatching { runtime.openTitle(item) }.onFailure { message("This item is unavailable. Open its app instead.") }
     }
 
     fun openRowItem(row: HomeRow, item: HomeRowItem) {
         if (switchingProfile || !runtime.canLaunch(row.app) || state.value.rows.none { it.row == row && item in it.items }) return
-        runCatching { catalogue.open(ContinueItem(0, row.app, item.title, null, item.intentUri)) }
+        runCatching { runtime.openTitle(ContinueItem(0, row.app, item.title, null, item.intentUri)) }
             .onFailure { message("This title is unavailable. Open its app instead.") }
     }
 
@@ -463,7 +464,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             val candidate = profile.copy(pinSalt = previous?.pinSalt.takeIf { keepPin }, pinHash = previous?.pinHash.takeIf { keepPin },
                 guest = profile.child && profile.guest,
                 continueApps = (previous ?: profile).continueApps, screensaver = (previous ?: profile).screensaver,
-                rows = (previous ?: profile).rows,
+                rows = (previous ?: profile).rows, appProfiles = (previous ?: profile).appProfiles,
                 allowedApps = previous?.allowedApps ?: profile.allowedApps,
                 avatar = if (previous != null) previous.avatar else profile.avatar,
                 wallpaperUri = if (previous != null) previous.wallpaperUri else profile.wallpaperUri,

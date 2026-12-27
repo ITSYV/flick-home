@@ -89,7 +89,7 @@ internal class BackupManifest private constructor(private val value: JSONObject)
         private const val ASSET_PREFIX = "flick-asset:"
         private val forbidden = setOf("pinsalt", "pinhash", "pin", "token", "access_token", "device_secret", "devicesecret", "homeassistant")
         private val settingsFields = setOf("version", "largeText", "compactTiles", "showHomeAssistant", "showSettings", "showWallpaper", "showWeather", "clock24", "showContinue", "takeOverHome", "navigationSound", "weatherLocation", "favorites", "removedContinue", "activeProfileId", "profileStartup", "profiles", "appearance", "remoteButtons")
-        private val profileFields = setOf("id", "name", "child", "avatar", "allowedApps", "wallpaperUri", "appOrder", "guest", "continueApps", "screensaver")
+        private val profileFields = setOf("id", "name", "child", "avatar", "allowedApps", "wallpaperUri", "appOrder", "guest", "continueApps", "screensaver", "appProfiles")
 
         fun create(settings: LauncherSettings, wallpaper: WallpaperSettings, transform: (String) -> String?,
             assets: () -> Set<String>): BackupManifest {
@@ -154,7 +154,7 @@ internal class BackupManifest private constructor(private val value: JSONObject)
                 require(profile.getString("id").matches(Regex("[A-Za-z0-9_-]{1,64}")) &&
                     profile.getString("name").trim().let { it.length in 1..48 && it.none(Char::isISOControl) }) { "Invalid backup profile" }
                 require(!profile.has("guest") || profile.opt("guest") is Boolean) { "Invalid backup profile" }
-                listOf("continueApps", "screensaver").forEach { field ->
+                listOf("continueApps", "screensaver", "appProfiles").forEach { field ->
                     require(!profile.has(field) || profile.opt(field) is JSONObject) { "Invalid backup profile preferences" }
                 }
                 listOf("allowedApps", "appOrder").forEach { field ->

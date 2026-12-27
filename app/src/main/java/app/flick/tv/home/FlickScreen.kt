@@ -96,6 +96,7 @@ internal sealed interface HomePanel {
     data class EditProfile(val profile: Profile) : HomePanel
     data class Pin(val profile: Profile) : HomePanel
     data class ProfileContinue(val profileId: String) : HomePanel
+    data class ProfileAppProfiles(val profileId: String) : HomePanel
     data class ProfileRows(val profileId: String) : HomePanel
     data class ProfileScreensaver(val profileId: String) : HomePanel
     data object Immich : HomePanel

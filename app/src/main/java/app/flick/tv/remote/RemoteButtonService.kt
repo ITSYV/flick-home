@@ -8,8 +8,8 @@ import android.view.accessibility.AccessibilityEvent
 import app.flick.tv.FlickApplication
 
 /**
- * Receives remote keys and the name of a screen that opens. It cannot read what is on that screen:
- * see remote_button_service.xml.
+ * Receives remote keys and the name of a screen that opens. AppProfileController borrows the screen of
+ * two named apps for a moment after they were opened, to press a profile. No other screen is read.
  */
 class RemoteButtonService : AccessibilityService() {
     private val runtime get() = (application as FlickApplication).runtime
@@ -17,6 +17,7 @@ class RemoteButtonService : AccessibilityService() {
 
     override fun onServiceConnected() {
         runtime.remoteButtons.refresh()
+        runtime.appProfiles.connect { rootInActiveWindow }
         // At startup the built-in home screen can open before this service is ready.
         if (SystemClock.elapsedRealtime() < STARTUP_MILLIS) runtime.openInsteadOfOtherHome()
     }
@@ -35,7 +36,11 @@ class RemoteButtonService : AccessibilityService() {
     }
 
     override fun onInterrupt() = Unit
-    override fun onUnbind(intent: Intent?): Boolean { runtime.remoteButtons.refresh(); return super.onUnbind(intent) }
+    override fun onUnbind(intent: Intent?): Boolean {
+        runtime.remoteButtons.refresh()
+        runtime.appProfiles.connect(null)
+        return super.onUnbind(intent)
+    }
 
     private companion object { const val STARTUP_MILLIS = 5 * 60_000L }
 }

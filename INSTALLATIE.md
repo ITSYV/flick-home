@@ -41,6 +41,9 @@ adb shell appops set app.flick.tv.home SYSTEM_ALERT_WINDOW allow
 3. **Settings > Remote buttons > Add a button**: druk op Xiaomi TV+ en kies "Choose profile".
 4. **Settings > Device > Immich photos**: vul het adres en een API-sleutel in met `album.read`, `asset.read` en `asset.view`.
 
+**App profiles** koppelt een profiel aan het profiel van dezelfde persoon in VTM GO of VRT MAX. Open de app eerst één keer vanuit Flick Home,
+zodat de namen bekend zijn. De toegankelijkheidsdienst leest daarvoor alleen het scherm "wie kijkt er" van die twee apps.
+
 Koppel de Netflix-knop aan Netflix zelf. Dan werkt hij alleen in profielen waar Netflix toegestaan is.
 
 ## 4. Updates via GitHub

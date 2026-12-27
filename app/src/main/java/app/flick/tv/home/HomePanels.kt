@@ -46,6 +46,7 @@ internal fun HomePanels(panel: HomePanel?, state: HomeState, actions: HomeAction
             actions.chooseProfileWallpaper, actions.removeProfileWallpaper,
             actions.setProfileWallpaper,
             onContinue = { onPanel(HomePanel.ProfileContinue(it.id)) },
+            onAppProfiles = { onPanel(HomePanel.ProfileAppProfiles(it.id)) },
             onRows = { onPanel(HomePanel.ProfileRows(it.id)) },
             onAvatar = { edited, uri -> actions.editProfile(edited.id) { it.copy(avatar = uri) } }, onScreensaver = { onPanel(HomePanel.ProfileScreensaver(it.id)) },
             onBack = { onPanel(HomePanel.ManageProfiles) })
@@ -53,6 +54,12 @@ internal fun HomePanels(panel: HomePanel?, state: HomeState, actions: HomeAction
             app.flick.tv.profiles.ProfileContinuePanel(profile, state.allApps, state.continueAccess && state.settings.showContinue,
                 onChange = { app, mode -> actions.editProfile(profile.id) {
                     it.copy(continueApps = it.continueApps.orEmpty() + (app to mode))
+                } }, onBack = { onPanel(HomePanel.EditProfile(profile)) })
+        }
+        is HomePanel.ProfileAppProfiles -> state.settings.profiles.find { it.id == panel.profileId }?.let { profile ->
+            app.flick.tv.profiles.ProfileAppProfilesPanel(profile, state.allApps, state.appProfileNames, state.remoteButtons.enabled,
+                onChange = { app, name -> actions.editProfile(profile.id) {
+                    it.copy(appProfiles = if (name == null) it.appProfiles - app else it.appProfiles + (app to name))
                 } }, onBack = { onPanel(HomePanel.EditProfile(profile)) })
         }
         is HomePanel.ProfileRows -> state.settings.profiles.find { it.id == panel.profileId }?.let { profile ->
