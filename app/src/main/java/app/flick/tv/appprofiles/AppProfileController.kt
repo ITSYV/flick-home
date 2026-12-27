@@ -1,6 +1,7 @@
 package app.flick.tv.appprofiles
 
 import android.content.Context
+import android.graphics.Rect
 import android.view.accessibility.AccessibilityNodeInfo
 import android.util.Log
 import android.widget.Toast
@@ -48,6 +49,7 @@ class AppProfileController(context: Context, private val scope: CoroutineScope, 
         if (read == null) return
         watch = scope.launch {
             var pressed = 0
+            var switches = 0
             var inFront = false
             var seen = false
             var reads = 0
@@ -61,6 +63,13 @@ class AppProfileController(context: Context, private val scope: CoroutineScope, 
                 val chooser = parts?.let { AppProfileChooser.find(packageName, it) }
                 if (chooser == null) {
                     if (pressed > 0 && inFront) { remember(key, who.id); Log.i(TAG, "pressed after $reads reads"); return@launch }
+                    // Someone else used the app last and it did not ask: open its own page to switch.
+                    val switch = parts?.takeIf { fresh && switches < MAX_SWITCHES }?.let { AppProfileChooser.switchButton(packageName, it) }
+                    if (switch != null) {
+                        switches++
+                        withContext(Dispatchers.Default) { runCatching { switch.press?.invoke() } }
+                        delay(AFTER_PRESS_MILLIS)
+                    }
                     return@repeat
                 }
                 if (!seen) Log.i(TAG, "chooser after $reads reads, ${chooser.names.size} names, coupled=${wanted != null && chooser.has(wanted)}")
@@ -73,7 +82,7 @@ class AppProfileController(context: Context, private val scope: CoroutineScope, 
                     delay(AFTER_PRESS_MILLIS)
                 }
             }
-            Log.i(TAG, "stopped: seen=$seen reads=$reads parts=$mostParts pressed=$pressed inFront=$inFront")
+            Log.i(TAG, "stopped: seen=$seen reads=$reads parts=$mostParts switches=$switches pressed=$pressed inFront=$inFront")
             if (wanted == null || !inFront) return@launch
             if (seen) say("${appName(packageName)}: choose “$wanted” yourself")
             else if (fresh && who.child) {
@@ -103,14 +112,19 @@ class AppProfileController(context: Context, private val scope: CoroutineScope, 
 
     private fun parts(root: AccessibilityNodeInfo): List<ScreenPart> {
         val result = mutableListOf<ScreenPart>()
+        val screen = Rect().also(root::getBoundsInScreen)
+        val width = screen.width().coerceAtLeast(1).toFloat()
+        val height = screen.height().coerceAtLeast(1).toFloat()
         val open = ArrayDeque(listOf(root))
         var visited = 0
         while (open.isNotEmpty() && visited++ < MAX_NODES) {
             val node = open.removeFirst()
             val own = label(node)
-            if (node.isClickable) result += ScreenPart(own.ifEmpty { children(node).map(::label).firstOrNull(String::isNotEmpty).orEmpty() }) {
+            val bounds = Rect().also(node::getBoundsInScreen)
+            val place = Place(bounds.left / width, bounds.top / height, bounds.right / width, bounds.bottom / height)
+            if (node.isClickable) result += ScreenPart(own.ifEmpty { children(node).map(::label).firstOrNull(String::isNotEmpty).orEmpty() }, place) {
                 node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            } else if (own.isNotEmpty()) result += ScreenPart(own)
+            } else if (own.isNotEmpty()) result += ScreenPart(own, place)
             if (!node.isClickable) open += children(node)
         }
         return result
@@ -127,6 +141,7 @@ class AppProfileController(context: Context, private val scope: CoroutineScope, 
         const val AFTER_PRESS_MILLIS = 900L
         const val ATTEMPTS = 85
         const val MAX_PRESSES = 4
+        const val MAX_SWITCHES = 3
         const val MAX_NODES = 400
     }
 }
