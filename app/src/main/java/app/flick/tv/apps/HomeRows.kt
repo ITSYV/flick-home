@@ -31,7 +31,7 @@ object HomeRows {
     const val MAX = 6
     const val MAX_ITEMS = 30
     const val CINEMETA = "https://v3-cinemeta.strem.io"
-    private val nuvio = listOf("com.nuvio.tv", "com.nuvio.app")
+    private val nuvio = listOf("com.nuvio.tv", "com.nuvio.app", "com.nuvio.gast")
     private val stremio = listOf("com.stremio.one")
     /** Apps that can open a title from an addon catalogue, best first. */
     val openers = nuvio + stremio

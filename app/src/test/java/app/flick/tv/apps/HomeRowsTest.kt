@@ -39,6 +39,7 @@ class HomeRowsTest {
             {"id":"tt1","type":"movie","name":"One again"},{"id":"x/2","name":"Two","poster":"file:///secret"},{"id":"tt3"}]}""")
         assertEquals(listOf("nuvio://detail/movie/tt1", "nuvio://detail/movie/x%2F2"), items.map { it.intentUri })
         assertNull(items[1].artwork)
+        assertEquals("nuvio://detail/series/tt5", HomeRows.titleLink("com.nuvio.gast", "series", "tt5"))
         assertEquals("stremio:///detail/series/tt5%3A1", HomeRows.titleLink("com.stremio.one", "series", "tt5:1"))
     }
 
