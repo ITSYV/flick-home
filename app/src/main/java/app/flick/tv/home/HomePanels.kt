@@ -60,7 +60,7 @@ internal fun HomePanels(panel: HomePanel?, state: HomeState, actions: HomeAction
             app.flick.tv.profiles.ProfileAppProfilesPanel(profile, state.allApps, state.appProfileNames, state.remoteButtons.enabled,
                 onChange = { app, name -> actions.editProfile(profile.id) {
                     it.copy(appProfiles = if (name == null) it.appProfiles - app else it.appProfiles + (app to name))
-                } }, onBack = { onPanel(HomePanel.EditProfile(profile)) })
+                } }, onOpen = actions.launchApp, onBack = { onPanel(HomePanel.EditProfile(profile)) })
         }
         is HomePanel.ProfileRows -> state.settings.profiles.find { it.id == panel.profileId }?.let { profile ->
             app.flick.tv.profiles.ProfileRowsPanel(profile, state.allApps, actions.loadChannels, actions.loadCatalogues,

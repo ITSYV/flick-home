@@ -2,6 +2,7 @@ package app.flick.tv.appprofiles
 
 import android.content.Context
 import android.view.accessibility.AccessibilityNodeInfo
+import android.util.Log
 import android.widget.Toast
 import app.flick.tv.profiles.Profile
 import kotlinx.coroutines.CoroutineScope
@@ -37,25 +38,32 @@ class AppProfileController(context: Context, private val scope: CoroutineScope, 
         val who = profile()
         if (who == null || !AppProfileChooser.supports(packageName)) { start(false); return }
         val key = "last:$packageName"
-        val fresh = preferences.getString(key, null) != who.id
+        // Until its names are known the app has to ask, also when the same person opened it before.
+        val fresh = preferences.getString(key, null) != who.id || mutable.value[packageName].isNullOrEmpty()
         start(fresh)
         val wanted = who.appProfiles[packageName]
         if (wanted == null) remember(key, who.id) else remember(key, who.id.takeUnless { fresh })
-        val read = screen ?: return
+        val read = screen
+        Log.i(TAG, "open $packageName fresh=$fresh coupled=${wanted != null} reader=${read != null}")
+        if (read == null) return
         watch = scope.launch {
             var pressed = 0
             var inFront = false
             var seen = false
+            var reads = 0
+            var mostParts = 0
             repeat(ATTEMPTS) {
                 delay(INTERVAL_MILLIS)
                 if (profile()?.id != who.id) return@launch
-                val parts = withContext(Dispatchers.Default) { runCatching { read()?.takeIf { it.packageName == packageName }?.let(::parts) }.getOrNull() }
+                val parts = withContext(Dispatchers.Default) { runCatching { read()?.takeIf { it.packageName?.toString() == packageName }?.let(::parts) }.getOrNull() }
                 inFront = parts != null
+                if (parts != null) { reads++; mostParts = maxOf(mostParts, parts.size) }
                 val chooser = parts?.let { AppProfileChooser.find(packageName, it) }
                 if (chooser == null) {
-                    if (pressed > 0 && inFront) { remember(key, who.id); return@launch }
+                    if (pressed > 0 && inFront) { remember(key, who.id); Log.i(TAG, "pressed after $reads reads"); return@launch }
                     return@repeat
                 }
+                if (!seen) Log.i(TAG, "chooser after $reads reads, ${chooser.names.size} names, coupled=${wanted != null && chooser.has(wanted)}")
                 seen = true
                 learn(packageName, chooser.names)
                 if (wanted == null) { if (chooser.names.isNotEmpty()) return@launch else return@repeat }
@@ -65,6 +73,7 @@ class AppProfileController(context: Context, private val scope: CoroutineScope, 
                     delay(AFTER_PRESS_MILLIS)
                 }
             }
+            Log.i(TAG, "stopped: seen=$seen reads=$reads parts=$mostParts pressed=$pressed inFront=$inFront")
             if (wanted == null || !inFront) return@launch
             if (seen) say("${appName(packageName)}: choose “$wanted” yourself")
             else if (fresh && who.child) {
@@ -112,6 +121,8 @@ class AppProfileController(context: Context, private val scope: CoroutineScope, 
         (node.text?.toString()?.trim()?.ifEmpty { null } ?: node.contentDescription?.toString()?.trim()).orEmpty()
 
     private companion object {
+        // Counts only: names of people never reach the log.
+        const val TAG = "FlickAppProfiles"
         const val INTERVAL_MILLIS = 350L
         const val AFTER_PRESS_MILLIS = 900L
         const val ATTEMPTS = 85

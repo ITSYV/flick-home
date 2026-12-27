@@ -2,6 +2,7 @@ package app.flick.tv.remote
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.os.Build
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
@@ -17,7 +18,11 @@ class RemoteButtonService : AccessibilityService() {
 
     override fun onServiceConnected() {
         runtime.remoteButtons.refresh()
-        runtime.appProfiles.connect { rootInActiveWindow }
+        runtime.appProfiles.connect {
+            // Android refreshes its copy of a screen from events this service does not ask for, so start clean.
+            if (Build.VERSION.SDK_INT >= 33) clearCache()
+            rootInActiveWindow
+        }
         // At startup the built-in home screen can open before this service is ready.
         if (SystemClock.elapsedRealtime() < STARTUP_MILLIS) runtime.openInsteadOfOtherHome()
     }
