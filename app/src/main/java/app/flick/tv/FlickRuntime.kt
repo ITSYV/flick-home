@@ -75,6 +75,7 @@ class FlickRuntime(private val context: Context) {
     fun profileRequestHandled() { mutableProfileRequests.value = 0 }
     val remoteButtons = RemoteButtonController(context, mapping = { store.state.value.remoteButtons },
         canLearn = { visible && canManage() && !switchingProfile }, open = ::openButtonTarget)
+    internal val watched = app.flick.tv.apps.WatchedStore(context)
     internal val appProfiles = AppProfileController(context, scope, profile = { profileSession.profile(store.state.value) },
         appName = { name -> runCatching { context.packageManager.run { getApplicationLabel(getApplicationInfo(name, 0)).toString() } }.getOrDefault(name) },
         showHome = ::showHome)
@@ -181,6 +182,14 @@ class FlickRuntime(private val context: Context) {
 
     internal fun launchApp(packageName: String, tvOnly: Boolean = false) =
         appProfiles.launch(packageName) { fresh -> catalogue.launch(packageName, tvOnly, fresh) }
+    /** Called from another thread by the companion app. Nothing is kept while no profile is unlocked. */
+    internal fun recordPlayback(report: app.flick.tv.apps.PlaybackReport, picture: ByteArray?) {
+        scope.launch {
+            val settings = store.state.value
+            val who = profileSession.profile(settings) ?: return@launch
+            runCatching { watched.record(who.id, settings.profiles.mapTo(mutableSetOf()) { it.id }, report, picture) }
+        }
+    }
     internal fun openTitle(item: app.flick.tv.apps.ContinueItem) =
         appProfiles.launch(item.packageName) { fresh -> catalogue.open(item, fresh) }
 

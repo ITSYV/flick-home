@@ -107,6 +107,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         } }
         viewModelScope.launch { runtime.remoteButtons.state.collect { value -> mutable.update { it.copy(remoteButtons = value) } } }
         viewModelScope.launch { runtime.appProfiles.names.collect { value -> mutable.update { it.copy(appProfileNames = value) } } }
+        viewModelScope.launch { runtime.watched.state.collect { updateCatalogue() } }
         viewModelScope.launch { runtime.immich.url.collect { value -> mutable.update { it.copy(immichUrl = value) } } }
         viewModelScope.launch { runtime.profileRequests.collect { value -> mutable.update { it.copy(profileRequestVersion = value) } } }
         viewModelScope.launch { store.requiresRecovery.collect { required -> mutable.update { it.copy(recoveryRequired = required) } } }
@@ -190,7 +191,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         mutable.update { it.copy(
             apps = if (current == null) emptyList() else HomePolicy.visibleApps(settings, allApps),
             continueItems = if (current == null || !settings.showContinue || !it.continueAccess) emptyList() else
-                continueLedger.itemsFor(current, allContinue, settings.removedContinue).take(30),
+                (continueLedger.itemsFor(current, allContinue, settings.removedContinue) +
+                    runtime.watched.state.value.itemsFor(current, allContinue.mapTo(mutableSetOf()) { item -> item.packageName }))
+                    .sortedByDescending { item -> item.engagedAt }.take(30),
             allApps = allApps,
         ) }
     }
@@ -202,7 +205,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun openContinue(item: ContinueItem) {
         if (switchingProfile || !runtime.canLaunch(item.packageName) || state.value.continueItems.none { it.id == item.id }) return
-        runCatching { runtime.openTitle(item) }.onFailure { message("This item is unavailable. Open its app instead.") }
+        runCatching { if (item.intentUri.isEmpty()) runtime.launchApp(item.packageName) else runtime.openTitle(item) }.onFailure { message("This item is unavailable. Open its app instead.") }
     }
 
     fun openRowItem(row: HomeRow, item: HomeRowItem) {
@@ -234,6 +237,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun removeContinue(item: ContinueItem) {
+        if (item.intentUri.isEmpty()) {
+            // Watching it again may bring it back, so it is forgotten instead of hidden.
+            val profile = runtime.profileSession.profile(store.state.value) ?: return
+            if (adult()) task { runtime.watched.remove(profile.id, item) }
+            return
+        }
         editSettings { current -> current.copy(removedContinue = (current.removedContinue + HomePolicy.continueKey(item)).takeLastBounded(250)) }
     }
 

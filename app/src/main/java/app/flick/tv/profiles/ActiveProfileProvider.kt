@@ -6,10 +6,12 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import app.flick.tv.FlickApplication
+import app.flick.tv.apps.PlaybackReport
+import app.flick.tv.settings.SettingsCodec
 
 /**
- * Tells a companion app which profile is in use, so it can log to the right account. The manifest limits it
- * to apps signed with the same key. Only the ID, name and active flag are shared.
+ * Tells a companion app which profile is in use, so it can log to the right account, and takes in what is
+ * playing for the Continue watching row. The manifest limits both to apps signed with the same key.
  */
 class ActiveProfileProvider : ContentProvider() {
     override fun onCreate() = true
@@ -24,7 +26,15 @@ class ActiveProfileProvider : ContentProvider() {
     }
 
     override fun getType(uri: Uri): String? = null
-    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+    override fun insert(uri: Uri, values: ContentValues?): Uri? {
+        val runtime = (context?.applicationContext as? FlickApplication)?.runningRuntime() ?: return null
+        if (uri.lastPathSegment != "playing" || values == null) return null
+        val name = values.getAsString("package")?.takeIf(SettingsCodec::validPackageName) ?: return null
+        runtime.recordPlayback(PlaybackReport(name, values.getAsString("title").orEmpty(), values.getAsString("season"),
+            values.getAsString("episode"), values.getAsLong("position") ?: return null, values.getAsLong("duration") ?: return null,
+            values.getAsString("artwork")), values.getAsByteArray("picture"))
+        return uri
+    }
     override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<String>?) = 0
     override fun delete(uri: Uri, selection: String?, args: Array<String>?) = 0
 }

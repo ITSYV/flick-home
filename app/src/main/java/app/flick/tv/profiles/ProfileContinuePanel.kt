@@ -27,7 +27,7 @@ internal fun ProfileContinuePanel(profile: Profile, apps: List<AppEntry>, availa
         item(key = "note") {
             Text(if (!available) "First turn on Continue watching in Settings, Home screen."
                 else if (profile.child) "“Watched in this profile” hides what others watched, even when they use the same app."
-                else "Choose which apps fill the row for ${profile.name}.",
+                else "Choose which apps fill the row for ${profile.name}. Apps without a list of their own appear once TV Scrobble has seen them play.",
                 style = MaterialTheme.typography.bodySmall, color = FlickColors.Secondary)
         }
         items(offered, key = { it.packageName }) { app ->
