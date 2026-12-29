@@ -32,9 +32,11 @@ internal class WatchedStore(context: Context) {
         withContext(Dispatchers.IO) {
             val before = mutable.value
             val after = edit(before)
-            if (after != before) preferences.edit().putString("log", after.write().toString()).apply()
-            val used = after.people.values.flatten().mapNotNullTo(mutableSetOf()) { it.artwork?.substringAfterLast('/') }
-            pictures.listFiles()?.filter { it.name !in used }?.forEach(File::delete)
+            if (after == before) return@withContext
+            preferences.edit().putString("log", after.write().toString()).apply()
+            fun used(log: WatchedLog) = log.people.values.flatten().mapNotNullTo(mutableSetOf()) { it.artwork?.substringAfterLast('/') }
+            val now = used(after)
+            if (now != used(before)) pictures.listFiles()?.filter { it.name !in now }?.forEach(File::delete)
             mutable.value = after
         }
     }

@@ -107,7 +107,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         } }
         viewModelScope.launch { runtime.remoteButtons.state.collect { value -> mutable.update { it.copy(remoteButtons = value) } } }
         viewModelScope.launch { runtime.appProfiles.names.collect { value -> mutable.update { it.copy(appProfileNames = value) } } }
-        viewModelScope.launch { runtime.watched.state.collect { updateCatalogue() } }
+        viewModelScope.launch { runtime.watched.state.collect { if (active) updateCatalogue() } }
         viewModelScope.launch { runtime.immich.url.collect { value -> mutable.update { it.copy(immichUrl = value) } } }
         viewModelScope.launch { runtime.profileRequests.collect { value -> mutable.update { it.copy(profileRequestVersion = value) } } }
         viewModelScope.launch { store.requiresRecovery.collect { required -> mutable.update { it.copy(recoveryRequired = required) } } }

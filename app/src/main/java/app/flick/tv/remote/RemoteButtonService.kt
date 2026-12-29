@@ -30,13 +30,15 @@ class RemoteButtonService : AccessibilityService() {
         if (SystemClock.elapsedRealtime() < STARTUP_MILLIS) runtime.openInsteadOfOtherHome()
     }
 
-    override fun onKeyEvent(event: KeyEvent): Boolean =
-        when (home.onKey(event.keyCode, event.action, event.eventTime - event.downTime, runtime.takesOverHome())) {
+    override fun onKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_UP) runtime.playerScreen.onKey()
+        return when (home.onKey(event.keyCode, event.action, event.eventTime - event.downTime, runtime.takesOverHome())) {
             HomeTakeover.Action.Ignore -> runtime.remoteButtons.onKey(event)
             HomeTakeover.Action.Consume -> true
             HomeTakeover.Action.OpenHome -> { runtime.showHome(); true }
             HomeTakeover.Action.OpenQuickSettings -> { performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS); true }
         }
+    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return

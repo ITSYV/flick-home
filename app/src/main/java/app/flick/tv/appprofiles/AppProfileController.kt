@@ -46,7 +46,8 @@ class AppProfileController(context: Context, private val scope: CoroutineScope, 
         if (wanted == null) remember(key, who.id) else remember(key, who.id.takeUnless { fresh })
         val read = screen
         Log.i(TAG, "open $packageName fresh=$fresh coupled=${wanted != null} reader=${read != null}")
-        if (read == null) return
+        // Same person, nothing to press and names known: the app is left to start in peace.
+        if (read == null || !fresh && wanted == null) return
         watch = scope.launch {
             var pressed = 0
             var switches = 0
@@ -54,6 +55,8 @@ class AppProfileController(context: Context, private val scope: CoroutineScope, 
             var seen = false
             var reads = 0
             var mostParts = 0
+            var settled = 0
+            delay(START_MILLIS)
             repeat(ATTEMPTS) {
                 delay(INTERVAL_MILLIS)
                 if (profile()?.id != who.id) return@launch
@@ -63,6 +66,8 @@ class AppProfileController(context: Context, private val scope: CoroutineScope, 
                 val chooser = parts?.let { AppProfileChooser.find(packageName, it) }
                 if (chooser == null) {
                     if (pressed > 0 && inFront) { remember(key, who.id); Log.i(TAG, "pressed after $reads reads"); return@launch }
+                    // The same person and an app that is simply open: it will not ask anymore.
+                    if (!fresh && parts != null && parts.size >= OPEN_PARTS && ++settled >= SETTLED_READS) return@launch
                     // Someone else used the app last and it did not ask: open its own page to switch.
                     val switch = parts?.takeIf { fresh && switches < MAX_SWITCHES }?.let { AppProfileChooser.switchButton(packageName, it) }
                     if (switch != null) {
@@ -137,9 +142,12 @@ class AppProfileController(context: Context, private val scope: CoroutineScope, 
     private companion object {
         // Counts only: names of people never reach the log.
         const val TAG = "FlickAppProfiles"
-        const val INTERVAL_MILLIS = 350L
+        const val START_MILLIS = 1_000L
+        const val INTERVAL_MILLIS = 700L
+        const val OPEN_PARTS = 8
+        const val SETTLED_READS = 4
         const val AFTER_PRESS_MILLIS = 900L
-        const val ATTEMPTS = 85
+        const val ATTEMPTS = 40
         const val MAX_PRESSES = 4
         const val MAX_SWITCHES = 3
         const val MAX_NODES = 400
