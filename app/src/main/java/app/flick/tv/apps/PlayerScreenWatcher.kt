@@ -8,7 +8,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Play tells Android nothing about what it plays, but its player shows title, episode and time. They are read
@@ -23,7 +25,7 @@ internal class PlayerScreenWatcher(private val scope: CoroutineScope, private va
     val episodes = EpisodeBook()
     private var reading: Job? = null
     private var front: String? = null
-    private var keyAt = 0L
+    private val wake = Channel<Unit>(Channel.CONFLATED)
 
     /** Season and number of an episode that the app itself only names by title. */
     fun episode(packageName: String, show: String, title: String) = episodes.find(packageName, show, title, SystemClock.elapsedRealtime())
@@ -35,7 +37,7 @@ internal class PlayerScreenWatcher(private val scope: CoroutineScope, private va
     fun onKey() {
         val read = screen ?: return
         when (front) {
-            PLAY -> keyAt = SystemClock.elapsedRealtime()
+            PLAY -> wake.trySend(Unit)
             EpisodeBook.VRT, EpisodeBook.VTM -> lookLater(front!!, read)
         }
     }
@@ -43,14 +45,11 @@ internal class PlayerScreenWatcher(private val scope: CoroutineScope, private va
     private fun lookLater(packageName: String, read: () -> AccessibilityNodeInfo?) {
         reading?.cancel()
         reading = scope.launch {
-            // The second look is for a list that still had to load.
-            for (wait in longArrayOf(AFTER_KEY_MILLIS, LOADED_MILLIS)) {
-                delay(wait)
-                withContext(Dispatchers.Default) { runCatching {
-                    val root = read()?.takeIf { it.packageName?.toString() == packageName } ?: return@runCatching
-                    episodes.read(packageName, texts(root), SystemClock.elapsedRealtime())
-                } }
-            }
+            delay(AFTER_KEY_MILLIS)
+            withContext(Dispatchers.Default) { runCatching {
+                val root = read()?.takeIf { it.packageName?.toString() == packageName } ?: return@runCatching
+                episodes.read(packageName, texts(root), SystemClock.elapsedRealtime())
+            } }
         }
     }
 
@@ -82,36 +81,30 @@ internal class PlayerScreenWatcher(private val scope: CoroutineScope, private va
         front = packageName
         if (packageName == EpisodeBook.VRT || packageName == EpisodeBook.VTM) { lookLater(packageName, read); return }
         reading?.cancel()
-        if (packageName != PLAY || watch?.isActive == true) return
+        if (packageName != PLAY) { if (watch?.isActive == true) wake.trySend(Unit); return }
+        if (watch?.isActive == true) return
+        while (wake.tryReceive().isSuccess) Unit
         watch = scope.launch {
-            var away = 0
-            var missed = 0
-            var looked = 0L
-            var opened = SystemClock.elapsedRealtime()
-            var recorded = 0L
-            while (away < MAX_AWAY) {
-                delay(INTERVAL_MILLIS)
-                val now = SystemClock.elapsedRealtime()
-                val known = playback
-                // Often only until the title is known and right after a key; otherwise now and then.
-                val eager = front != PLAY || missed > 0 || now - keyAt < KEY_MILLIS || known == null && now - opened < START_MILLIS
-                if (eager || now - looked >= IDLE_MILLIS) {
-                    looked = now
-                    val (inPlayer, found) = withContext(Dispatchers.Default) { runCatching { look(read()) }.getOrDefault(false to null) }
-                    if (!inPlayer) {
-                        if (front != PLAY) away++
-                        // One empty answer happens while a screen changes.
-                        if (playback == null || ++missed >= PLAYER_CLOSED) missed = 0 else continue
-                        if (playback != null) { playback = null; opened = now }
-                        continue
-                    }
-                    away = 0; missed = 0
-                    if (found != null) ScreenPlayback.read(PLAY, found, playback, now)?.let { playback = it }
+            // The player shows its controls after a key. In between the time is counted on, so nothing is read then.
+            while (true) {
+                val key = withTimeoutOrNull(RECORD_MILLIS) { wake.receive() } != null
+                if (key) {
+                    var open = false
+                    for (wait in longArrayOf(AFTER_KEY_MILLIS, AGAIN_MILLIS)) { delay(wait); if (lookAtPlayer(read)) open = true }
+                    // One empty answer happens while a screen changes; two in a row mean the player was closed.
+                    if (!open) { playback = null; if (front != PLAY) break }
                 }
-                playback?.takeIf { it.playing && now - recorded >= RECORD_MILLIS }?.let { recorded = now; record(it.report(now)) }
+                val now = SystemClock.elapsedRealtime()
+                playback?.takeIf { it.playing }?.let { record(it.report(now)) }
             }
             playback = null
         }
+    }
+
+    private suspend fun lookAtPlayer(read: () -> AccessibilityNodeInfo?): Boolean {
+        val (open, found) = withContext(Dispatchers.Default) { runCatching { look(read()) }.getOrDefault(false to null) }
+        if (found != null) ScreenPlayback.read(PLAY, found, playback, SystemClock.elapsedRealtime())?.let { playback = it }
+        return open
     }
 
     private fun stop() { watch?.cancel(); watch = null; playback = null; reading?.cancel(); reading = null }
@@ -130,14 +123,8 @@ internal class PlayerScreenWatcher(private val scope: CoroutineScope, private va
 
     private companion object {
         const val PLAY = "be.goplay.app"
-        const val INTERVAL_MILLIS = 2_000L
-        const val AFTER_KEY_MILLIS = 1_200L
-        const val LOADED_MILLIS = 5_000L
-        const val KEY_MILLIS = 7_000L
-        const val START_MILLIS = 5 * 60_000L
-        const val IDLE_MILLIS = 15_000L
-        const val RECORD_MILLIS = 30_000L
-        const val MAX_AWAY = 3
-        const val PLAYER_CLOSED = 2
+        const val AFTER_KEY_MILLIS = 1_500L
+        const val AGAIN_MILLIS = 2_500L
+        const val RECORD_MILLIS = 2 * 60_000L
     }
 }

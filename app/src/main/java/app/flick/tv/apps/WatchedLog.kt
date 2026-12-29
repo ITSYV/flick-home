@@ -56,7 +56,7 @@ internal data class WatchedLog(val people: Map<String, List<ContinueItem>> = emp
     companion object {
         const val MIN_DURATION = 4 * 60_000L
         const val MIN_POSITION = 60_000L
-        const val END_MILLIS = 90_000L
+        const val END_MILLIS = 150_000L
         const val PER_APP = 8
         // Far below the IDs of Android's list and of remembered titles.
         private fun id(key: String) = -(1L shl 40) - (key.hashCode().toLong() and 0xffffffffL)
