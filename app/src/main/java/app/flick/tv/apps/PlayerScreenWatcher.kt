@@ -86,13 +86,24 @@ internal class PlayerScreenWatcher(private val scope: CoroutineScope, private va
         while (wake.tryReceive().isSuccess) Unit
         watch = scope.launch {
             // The player shows its controls after a key. In between the time is counted on, so nothing is read then.
+            // Only right after it opens it shows them by itself, often after an advertisement: look for that title once.
+            var searchUntil = 0L
+            var wasOpen = false
             while (true) {
-                val key = withTimeoutOrNull(RECORD_MILLIS) { wake.receive() } != null
+                val searching = playback == null && SystemClock.elapsedRealtime() < searchUntil
+                val key = withTimeoutOrNull(if (searching) SEARCH_MILLIS else RECORD_MILLIS) { wake.receive() } != null
+                if (searching && !key) {
+                    if (!lookAtPlayer(read)) searchUntil = 0L
+                    if (playback == null) continue
+                }
                 if (key) {
+                    val before = wasOpen
                     var open = false
                     for (wait in longArrayOf(AFTER_KEY_MILLIS, AGAIN_MILLIS)) { delay(wait); if (lookAtPlayer(read)) open = true }
                     // One empty answer happens while a screen changes; two in a row mean the player was closed.
                     if (!open) { playback = null; if (front != PLAY) break }
+                    if (open && !before) searchUntil = SystemClock.elapsedRealtime() + SEARCH_LIMIT_MILLIS
+                    wasOpen = open
                 }
                 val now = SystemClock.elapsedRealtime()
                 playback?.takeIf { it.playing }?.let { record(it.report(now)) }
@@ -125,6 +136,8 @@ internal class PlayerScreenWatcher(private val scope: CoroutineScope, private va
         const val PLAY = "be.goplay.app"
         const val AFTER_KEY_MILLIS = 1_500L
         const val AGAIN_MILLIS = 2_500L
+        const val SEARCH_MILLIS = 4_000L
+        const val SEARCH_LIMIT_MILLIS = 4 * 60_000L
         const val RECORD_MILLIS = 2 * 60_000L
     }
 }
